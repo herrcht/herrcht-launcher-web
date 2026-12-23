@@ -1,7 +1,0 @@
-User-agent: *
-Allow: /
-Allow: /en/
-Allow: /pt/
-Disallow: /launch/
-
-Sitemap: https://herrcht.fgd-sys.site/sitemap.xml
