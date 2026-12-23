@@ -1,0 +1,27 @@
+name: Feature / Task
+description: Propose a task aligned with the v0.5.0 roadmap.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Describe the feature or improvement.
+    validations:
+      required: true
+
+  - type: input
+    id: roadmap-ref
+    attributes:
+      label: Roadmap / Issue Reference
+      placeholder: e.g., HR-68 or https://github.com/orgs/herrcht/projects/2
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      placeholder: |
+        - [ ] Criteria 1
+        - [ ] Criteria 2
