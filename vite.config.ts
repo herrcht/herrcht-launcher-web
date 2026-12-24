@@ -7,10 +7,10 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
-        main: resolve(__dirname, 'index.html'),
-        en: resolve(__dirname, 'en/index.html'),
-        pt: resolve(__dirname, 'pt/index.html'),
-        launch: resolve(__dirname, 'launch/index.html'),
+        main: resolve(import.meta.dirname, 'index.html'),
+        en: resolve(import.meta.dirname, 'en/index.html'),
+        pt: resolve(import.meta.dirname, 'pt/index.html'),
+        launch: resolve(import.meta.dirname, 'launch/index.html'),
       },
     },
   },
