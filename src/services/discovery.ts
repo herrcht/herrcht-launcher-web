@@ -45,7 +45,22 @@ function isLoopbackOrPrivateHost(hostname: string): boolean {
 
 export function normalizeServerUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, '');
-  const parsed = new URL(trimmed);
+  if (!trimmed) throw new Error('Enter a server URL.');
+
+  let parsed: URL;
+  if (/^[a-z][a-z\d+.-]*:\/\//i.test(trimmed)) {
+    parsed = new URL(trimmed);
+  } else {
+    // Parsing the candidate as HTTPS identifies host:port input such as
+    // localhost:8080 without mistaking the hostname for a URL scheme.
+    const candidate = new URL(`https://${trimmed}`);
+    const scheme = isLoopbackOrPrivateHost(candidate.hostname) ? 'http' : 'https';
+    parsed = new URL(`${scheme}://${trimmed}`);
+  }
+
+  if (parsed.username || parsed.password) {
+    throw new Error('Server URLs must not contain credentials.');
+  }
 
   const allowsHttp =
     parsed.protocol === 'http:' && isLoopbackOrPrivateHost(parsed.hostname);
@@ -89,6 +104,54 @@ async function fetchWithTimeout(url: string, timeoutMs = REQUEST_TIMEOUT_MS): Pr
   } finally {
     window.clearTimeout(timer);
   }
+}
+
+export interface ServerStatusDetails {
+  welcome: string;
+  motd: string;
+  rules: string;
+  homepage: string | null;
+  termsOfService: string | null;
+  codeOfConduct: string | null;
+}
+
+export async function fetchServerStatus(
+  baseUrl: string,
+  language: string
+): Promise<ServerStatusDetails> {
+  const normalized = normalizeServerUrl(baseUrl);
+  const statusUrl = new URL(`${normalized}/api/status`);
+  statusUrl.searchParams.set('language', language);
+  const response = await fetchWithTimeout(statusUrl.toString());
+  if (!response.ok) throw new Error(`Server returned HTTP ${response.status}`);
+
+  const payload: unknown = await response.json();
+  if (!payload || typeof payload !== 'object') {
+    throw new Error('Invalid server status response.');
+  }
+  const data = payload as Record<string, unknown>;
+  const links = data.links && typeof data.links === 'object'
+    ? data.links as Record<string, unknown>
+    : data;
+  const stringValue = (value: unknown) => typeof value === 'string' ? value : '';
+  const linkValue = (value: unknown): string | null => {
+    if (typeof value !== 'string' || !value.trim()) return null;
+    try {
+      const url = new URL(value);
+      return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : null;
+    } catch {
+      return null;
+    }
+  };
+
+  return {
+    welcome: stringValue(data.welcome),
+    motd: stringValue(data.motd),
+    rules: stringValue(data.rules),
+    homepage: linkValue(links.homepage),
+    termsOfService: linkValue(links.termsOfService),
+    codeOfConduct: linkValue(links.codeOfConduct),
+  };
 }
 
 export async function fetchServerDirectory(

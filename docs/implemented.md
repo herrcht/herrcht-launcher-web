@@ -20,11 +20,14 @@
   - Extended HTTP allowlist in `normalizeServerUrl()` for `localhost`, `127.0.0.0/8`, `[::1]`, private IPv4 (RFC 1918), and IPv6 ULA (`fc00::/7`).
 - [x] **Manual Server Management (`localStorage`)** (`feature/hr-68-manual-servers`)
   - `src/services/manualServers.ts`: typed persistence helpers (`loadManualServers`, `saveManualServers`, `addManualServer`, `updateManualServerUrl`, `removeManualServer`) backed by `localStorage` key `herrcht-manual-servers`, with tolerant parsing of stored data.
-  - Inline add form with URL validation via `normalizeServerUrl()`/`normalizeManualServerUrl()` (HTTPS required for public hosts), duplicate prevention against saved entries and the public directory, and inline error feedback.
-  - Edit (re-validate and re-probe on save) and remove actions per saved entry.
-  - Connectivity probing (`GET /api/ping`, `GET /api/version`) with clear `checking`, `online`, `offline`, and `error` states, plus one-click launch redirect to the normalized server root URL.
-  - StrictMode-safe mount probing (ref-based dedup, per-id functional updaters); no synchronous `setState` inside `useEffect`.
-  - Self-contained launcher styles in `src/styles/launch.scss` (verified in dark and light themes), including launcher-local `.button`/`.eyebrow` styles since `/launch/` does not load `portal.scss`.
+  - Inline add/edit forms with URL validation via `normalizeServerUrl()`/`normalizeManualServerUrl()`, duplicate prevention against saved entries and the public directory, and localized inline feedback.
+  - Scheme-less host:port input is normalized to `http://` only for allowlisted loopback/private hosts and `https://` for public hosts; explicit public HTTP remains rejected.
+  - Connectivity probing (`GET /api/ping`, `GET /api/version`) with status, version, ping, re-check, and direct connection actions.
+  - **Launcher parity and EN/PT localization:** `src/data/launchContent.ts`, persisted language switcher, theme toggle, optional 30-second auto-refresh, manual refresh, third-party responsibility disclaimer, server counts, and discovery sort by ping or name.
+  - Public cards include official/region/language/tag badges, localized description, version/ping, save-to-My-Servers state, details, and connect actions.
+  - Server details use `GET /api/status?language=<lang>` with the shared `8000ms` timeout; welcome, MOTD, and rules use safe text-based basic Markdown rendering. External policy links require a confirmation dialog displaying the destination before opening.
+  - `/launch/` remains `noindex, nofollow`, disallowed in `public/robots.txt`, and excluded from `public/sitemap.xml`.
+  - StrictMode-safe async result handling and self-contained launcher styles in `src/styles/launch.scss`, using shared CSS variables in both themes; `/launch/` does not load `portal.scss`.
 
 ## Planned Next (OpenCode)
 - [ ] **Java `herrcht-metaserver` Integration** (blocked on metaserver rewrite): OIDC auth, community server listings, UP/DOWN voting, and comments.

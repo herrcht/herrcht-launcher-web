@@ -43,7 +43,10 @@ Evergreen repository contract for OpenCode and other AI coding agents. These rul
 - **Base branch:** `develop`. Never commit feature work directly to `develop` or `main`.
 - **Branch naming:** `<type>/<ticket-id>-<short-kebab-description>`, where `<type>` is `feature`, `fix`, or `chore` (e.g. `feature/hr-68-manual-servers`).
 - **Commits:** Conventional Commits — `feat(launch): ...`, `feat(portal): ...`, `fix(...): ...`, `chore(...): ...`.
-- **Pull requests:** target `develop`, squash merge, delete the branch after merge.
+- **Pull requests:** target `develop`, squash merge, delete the branch after merge. Always verify merge status against `develop` with `git fetch origin --prune && git branch --merged develop`.
+- After a squash-merged PR into `develop`, switch to `develop`, run `git pull --ff-only`, and delete the merged local and remote feature branch.
+- **Never touch `main`** during feature development or cleanup.
+- Never commit `session-*.md` files.
 - Do **not** add a `CNAME` to `public/` or perform a domain/Search Console cutover unless explicitly instructed for the release milestone.
 
 ## Quality Gates
@@ -71,4 +74,4 @@ npm run build && npm run lint
 ## Language Convention
 
 - Code, comments, commit messages, PR titles/descriptions, docs, and GitHub issues: **English**.
-- User-facing portal copy is localized in `src/data/portalContent.ts` (`en` and `pt`); never hardcode portal strings inside components. The launcher (`/launch/`) is English-only.
+- User-facing portal copy is localized in `src/data/portalContent.ts` (`en` and `pt`); never hardcode portal strings inside components. Launcher copy is localized in `src/data/launchContent.ts` (`en` and `pt`).
