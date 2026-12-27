@@ -10,16 +10,47 @@ const DEFAULT_METASERVER_URL =
 
 const REQUEST_TIMEOUT_MS = 8000;
 
+/**
+ * Returns true for hosts allowed to use plain HTTP: loopback, RFC 1918
+ * private IPv4 ranges, and IPv6 unique-local addresses (fc00::/7).
+ */
+function isLoopbackOrPrivateHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+
+  if (host === 'localhost' || host === '::1' || host === '[::1]') {
+    return true;
+  }
+
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (ipv4) {
+    const parts = ipv4.slice(1).map(Number);
+    if (parts.some((part) => part > 255)) return false;
+
+    const [first, second] = parts;
+    return (
+      first === 127 || // 127.0.0.0/8 loopback
+      first === 10 || // 10.0.0.0/8 private
+      (first === 172 && second >= 16 && second <= 31) || // 172.16.0.0/12 private
+      (first === 192 && second === 168) // 192.168.0.0/16 private
+    );
+  }
+
+  // IPv6 literals keep their brackets in URL.hostname; fc00::/7 covers fc.. and fd..
+  if (host.startsWith('[fc') || host.startsWith('[fd')) {
+    return true;
+  }
+
+  return false;
+}
+
 export function normalizeServerUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, '');
   const parsed = new URL(trimmed);
 
-  const isLocal =
-    parsed.hostname === 'localhost' ||
-    parsed.hostname === '127.0.0.1' ||
-    parsed.hostname === '::1';
+  const allowsHttp =
+    parsed.protocol === 'http:' && isLoopbackOrPrivateHost(parsed.hostname);
 
-  if (parsed.protocol !== 'https:' && !(isLocal && parsed.protocol === 'http:')) {
+  if (parsed.protocol !== 'https:' && !allowsHttp) {
     throw new Error('Only HTTPS URLs are allowed for public servers.');
   }
 
@@ -117,7 +148,7 @@ export async function probeServer(baseUrl: string): Promise<ServerProbeState> {
       pingOk = true;
     }
   } catch {
-    // Continua para checar /api/version ou reportar offline/timeout
+    // Continue to /api/version, then report offline/timeout.
   }
 
   try {
@@ -127,7 +158,7 @@ export async function probeServer(baseUrl: string): Promise<ServerProbeState> {
       version = typeof json.version === 'string' ? json.version : null;
     }
   } catch {
-    // Ignora falha isolada de versão se o ping respondeu
+    // Ignore an isolated version failure if the ping succeeded.
   }
 
   if (!pingOk && !version) {

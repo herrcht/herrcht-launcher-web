@@ -171,6 +171,7 @@
 
 .server-card-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
@@ -190,4 +191,137 @@
   border-radius: 8px;
   color: var(--muted);
   font-size: 14px;
+}
+
+// The launcher does not load portal.scss, so button and eyebrow styles are
+// defined here to keep /launch/ self-contained across both themes.
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  &-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-on);
+
+    &:hover:not(:disabled) {
+      background: var(--accent-strong);
+      border-color: var(--accent-strong);
+    }
+  }
+
+  &-outline {
+    background: transparent;
+
+    &:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+  }
+
+  &-quiet {
+    background: transparent;
+    border-color: transparent;
+    color: var(--muted);
+
+    &:hover:not(:disabled) {
+      color: var(--text);
+    }
+  }
+}
+
+.eyebrow {
+  margin: 0 0 10px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.manual-section {
+  margin-bottom: 36px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+
+  .eyebrow {
+    margin-bottom: 8px;
+  }
+
+  .server-grid,
+  .launch-state {
+    margin-top: 14px;
+  }
+}
+
+.manual-title {
+  margin: 0 0 6px;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+
+.manual-hint {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.manual-form {
+  display: flex;
+  gap: 10px;
+
+  .launch-input {
+    flex: 1;
+  }
+
+  @media (max-width: 520px) {
+    flex-direction: column;
+  }
+}
+
+.manual-error {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: #d9826c;
+}
+
+.manual-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.manual-remove {
+  &:hover:not(:disabled) {
+    border-color: #d9826c;
+    color: #d9826c;
+  }
+}
+
+.badge-manual {
+  border-color: var(--accent-warm);
+  color: var(--accent-warm);
 }

@@ -24,3 +24,10 @@ export interface ServerProbeState {
   pingMs?: number | null;
   error?: string | null;
 }
+
+export interface ManualServerEntry {
+  id: string;
+  name: string;
+  url: string;
+  createdAt: string;
+}

@@ -1,11 +1,24 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
 import {
   fetchServerDirectory,
   normalizeServerUrl,
   probeServer,
   resolveLocalizedDescription,
 } from '../services/discovery';
-import type { MetaserverServerEntry, ServerProbeState } from '../types/server';
+import {
+  addManualServer,
+  loadManualServers,
+  normalizeManualServerUrl,
+  removeManualServer,
+  saveManualServers,
+  updateManualServerUrl,
+} from '../services/manualServers';
+import type {
+  ManualServerEntry,
+  MetaserverServerEntry,
+  ServerProbeState,
+} from '../types/server';
 
 export function LaunchPage() {
   const [servers, setServers] = useState<MetaserverServerEntry[]>([]);
@@ -17,6 +30,24 @@ export function LaunchPage() {
   const [selectedRegion, setSelectedRegion] = useState('');
   const [selectedLanguage, setSelectedLanguage] = useState('');
   const [selectedTag, setSelectedTag] = useState('');
+
+  const [manualServers, setManualServers] = useState<ManualServerEntry[]>(() =>
+    loadManualServers()
+  );
+  const [manualProbes, setManualProbes] = useState<Record<string, ServerProbeState>>(
+    () => {
+      const initial: Record<string, ServerProbeState> = {};
+      for (const entry of manualServers) {
+        initial[entry.id] = { status: 'checking' };
+      }
+      return initial;
+    }
+  );
+  const [manualDraft, setManualDraft] = useState('');
+  const [manualFormError, setManualFormError] = useState<string | null>(null);
+  const [editingManualId, setEditingManualId] = useState<string | null>(null);
+  const [editingDraft, setEditingDraft] = useState('');
+  const [editingError, setEditingError] = useState<string | null>(null);
 
   const browserLang = navigator.language || 'en-US';
 
@@ -111,6 +142,110 @@ export function LaunchPage() {
     window.location.assign(target);
   };
 
+  // --- Manual server management ---
+
+  const probeManualServer = useCallback((id: string, url: string) => {
+    setManualProbes((prev) => ({ ...prev, [id]: { status: 'checking' } }));
+    probeServer(url).then((result) => {
+      setManualProbes((prev) => ({ ...prev, [id]: result }));
+    });
+  }, []);
+
+  // Probe each saved manual server exactly once. StrictMode re-runs effects,
+  // so a ref deduplicates; results land through per-id functional updaters,
+  // keeping useEffect free of synchronous setState calls.
+  const probedManualIds = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const pending = manualServers.filter(
+      (entry) => !probedManualIds.current.has(entry.id)
+    );
+    for (const entry of pending) {
+      probedManualIds.current.add(entry.id);
+      probeServer(entry.url).then((result) => {
+        setManualProbes((prev) => ({ ...prev, [entry.id]: result }));
+      });
+    }
+  }, [manualServers]);
+
+  const handleAddManualServer = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    let candidate: string;
+    try {
+      candidate = normalizeManualServerUrl(manualDraft);
+    } catch (err) {
+      setManualFormError(err instanceof Error ? err.message : 'Invalid server URL.');
+      return;
+    }
+
+    const clash = servers.find((server) => {
+      try {
+        return normalizeServerUrl(server.baseUrl) === candidate;
+      } catch {
+        return false;
+      }
+    });
+    if (clash) {
+      setManualFormError(
+        `"${clash.name}" is already listed in the public directory.`
+      );
+      return;
+    }
+
+    try {
+      const next = addManualServer(manualDraft, manualServers);
+      const added = next[next.length - 1];
+      setManualServers(next);
+      saveManualServers(next);
+      setManualDraft('');
+      setManualFormError(null);
+      probeManualServer(added.id, added.url);
+    } catch (err) {
+      setManualFormError(
+        err instanceof Error ? err.message : 'Could not add this server.'
+      );
+    }
+  };
+
+  const startEditingManual = (entry: ManualServerEntry) => {
+    setEditingManualId(entry.id);
+    setEditingDraft(entry.url);
+    setEditingError(null);
+  };
+
+  const cancelEditingManual = () => {
+    setEditingManualId(null);
+    setEditingDraft('');
+    setEditingError(null);
+  };
+
+  const handleSaveManualEdit = (event: FormEvent<HTMLFormElement>, id: string) => {
+    event.preventDefault();
+    try {
+      const next = updateManualServerUrl(manualServers, id, editingDraft);
+      const updated = next.find((entry) => entry.id === id);
+      setManualServers(next);
+      saveManualServers(next);
+      cancelEditingManual();
+      if (updated) probeManualServer(updated.id, updated.url);
+    } catch (err) {
+      setEditingError(
+        err instanceof Error ? err.message : 'Could not update this server.'
+      );
+    }
+  };
+
+  const handleRemoveManualServer = (id: string) => {
+    const next = removeManualServer(manualServers, id);
+    setManualServers(next);
+    saveManualServers(next);
+    setManualProbes((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([key]) => key !== id))
+    );
+    if (editingManualId === id) cancelEditingManual();
+  };
+
   return (
     <div className="launch-shell">
       <header className="launch-header">
@@ -149,6 +284,171 @@ export function LaunchPage() {
             <p>Select a public instance to connect directly to its web client.</p>
           </div>
         </div>
+
+        <section className="manual-section" aria-label="Manual servers">
+          <p className="eyebrow">My Servers</p>
+          <h2 className="manual-title">Manual servers</h2>
+          <p className="manual-hint">
+            Saved in this browser only (localStorage). Entries follow the same
+            HTTPS policy and health probes as public servers.
+          </p>
+
+          <form className="manual-form" onSubmit={handleAddManualServer} noValidate>
+            <input
+              type="url"
+              className="launch-input"
+              placeholder="https://your-server.example.com"
+              value={manualDraft}
+              onChange={(e) => {
+                setManualDraft(e.target.value);
+                if (manualFormError) setManualFormError(null);
+              }}
+              aria-label="Manual server URL"
+            />
+            <button
+              type="submit"
+              className="button button-primary"
+              disabled={manualDraft.trim() === ''}
+            >
+              Add server
+            </button>
+          </form>
+
+          {manualFormError && (
+            <p className="manual-error" role="alert">
+              {manualFormError}
+            </p>
+          )}
+
+          {manualServers.length === 0 ? (
+            <div className="launch-state">
+              No manual servers yet. Add a server URL above to keep it in this
+              browser.
+            </div>
+          ) : (
+            <div className="server-grid">
+              {manualServers.map((entry) => {
+                const probe = manualProbes[entry.id];
+                const isEditing = editingManualId === entry.id;
+
+                return (
+                  <article key={entry.id} className="server-card">
+                    <div className="server-card-top">
+                      <div>
+                        <h2 className="server-card-title">{entry.name}</h2>
+                        <div className="server-card-url">{entry.url}</div>
+                      </div>
+
+                      <div className="badge-row">
+                        <span className="badge badge-manual">Manual</span>
+                        {probe?.status === 'checking' && (
+                          <span className="badge">Checking…</span>
+                        )}
+                        {probe?.status === 'online' && (
+                          <span className="badge badge-online">Online</span>
+                        )}
+                        {(probe?.status === 'offline' ||
+                          probe?.status === 'error') && (
+                          <span className="badge badge-offline">Offline</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {isEditing ? (
+                      <form
+                        className="manual-form"
+                        onSubmit={(e) => handleSaveManualEdit(e, entry.id)}
+                        noValidate
+                      >
+                        <input
+                          type="url"
+                          className="launch-input"
+                          value={editingDraft}
+                          onChange={(e) => {
+                            setEditingDraft(e.target.value);
+                            if (editingError) setEditingError(null);
+                          }}
+                          aria-label={`Edit URL for ${entry.name}`}
+                        />
+                        <button
+                          type="submit"
+                          className="button button-primary"
+                          disabled={editingDraft.trim() === ''}
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          className="button button-quiet"
+                          onClick={cancelEditingManual}
+                        >
+                          Cancel
+                        </button>
+                      </form>
+                    ) : (
+                      <div className="server-card-footer">
+                        <div className="server-metrics">
+                          {probe?.status === 'online' && (
+                            <>
+                              {probe.version
+                                ? `v${probe.version.replace(/^v/, '')}`
+                                : 'Unknown version'}
+                              {probe.pingMs != null ? ` · ${probe.pingMs} ms` : ''}
+                            </>
+                          )}
+                          {(probe?.status === 'offline' ||
+                            probe?.status === 'error') && (
+                            <span>{probe.error || 'Unreachable'}</span>
+                          )}
+                          {probe?.status === 'checking' && <span>Probing…</span>}
+                        </div>
+
+                        <div className="manual-actions">
+                          <button
+                            type="button"
+                            className="button button-quiet"
+                            onClick={() => probeManualServer(entry.id, entry.url)}
+                            disabled={probe?.status === 'checking'}
+                          >
+                            Re-check
+                          </button>
+                          <button
+                            type="button"
+                            className="button button-quiet"
+                            onClick={() => startEditingManual(entry)}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="button button-quiet manual-remove"
+                            onClick={() => handleRemoveManualServer(entry.id)}
+                          >
+                            Remove
+                          </button>
+                          <button
+                            type="button"
+                            className="button button-primary"
+                            onClick={() => handleLaunch(entry.url)}
+                            disabled={probe?.status === 'error'}
+                          >
+                            Launch ↗
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {isEditing && editingError && (
+                      <p className="manual-error" role="alert">
+                        {editingError}
+                      </p>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
 
         <section className="launch-filters" aria-label="Filter servers">
           <input
