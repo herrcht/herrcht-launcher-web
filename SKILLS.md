@@ -12,15 +12,18 @@ Each skill below is a self-contained recipe: invoke it **by name alone** and fol
 
 **Steps:**
 1. Run `npm run build && npm run lint`; fix every TypeScript error, Vite warning, and ESLint error (especially `react-hooks/set-state-in-effect`).
-2. Run `git status` and confirm no unintended artifacts are staged (`dist/`, `.env*`, `CNAME`, editor files).
-3. Stage only task-related files; commit with Conventional Commits (`feat(scope): ...`, `fix(scope): ...`, `chore(scope): ...`).
-4. Push the branch and open a PR targeting `develop` with a concise title and summary of user-visible changes.
-5. After CI/review is green, squash merge and delete the branch.
+2. Verify branch hygiene against `develop`: run `git fetch origin --prune && git branch --merged develop` and confirm the current feature branch has not already been merged unexpectedly.
+3. Run `git status` and confirm no unintended artifacts are staged (`dist/`, `.env*`, `CNAME`, editor files). Confirm no `session-*.md` file is staged or included in the commit; these files must never be committed.
+4. Stage only task-related files; commit with Conventional Commits (`feat(scope): ...`, `fix(scope): ...`, `chore(scope): ...`).
+5. Push the branch and open a PR targeting `develop` with a concise title and summary of user-visible changes.
+6. After CI/review is green and the PR is squash-merged into `develop`, switch to `develop`, pull with `git pull --ff-only`, then delete the merged local feature branch and its remote branch (`git push origin --delete <feature-branch>`).
+7. Never touch `main` during feature development or cleanup.
 
 **Verification:**
 - `npm run build && npm run lint` exits clean.
-- PR diff contains no generated or secret files.
-- PR targets `develop`; branch deleted after merge.
+- PR diff contains no generated, secret, or `session-*.md` files.
+- PR targets `develop`; after its squash merge, `develop` is fast-forward updated and the feature branch is deleted locally and remotely.
+- `main` was not touched.
 
 ## `add-portal-section`
 
